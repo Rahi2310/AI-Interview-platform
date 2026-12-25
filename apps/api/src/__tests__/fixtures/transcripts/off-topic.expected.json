@@ -1,0 +1,23 @@
+{
+  "role": "software-engineer",
+  "scores": [
+    {
+      "category": "Problem Solving & Algorithms",
+      "min": 1,
+      "max": 2,
+      "reason": "Answers are off-topic and do not demonstrate any algorithmic thinking relevant to the questions asked."
+    },
+    {
+      "category": "Software Design & Architecture",
+      "min": 1,
+      "max": 2,
+      "reason": "No design reasoning exhibited; responses are unrelated to software engineering."
+    },
+    {
+      "category": "Technical Communication",
+      "min": 1,
+      "max": 2,
+      "reason": "Responses fail to communicate any relevant technical content."
+    }
+  ]
+}

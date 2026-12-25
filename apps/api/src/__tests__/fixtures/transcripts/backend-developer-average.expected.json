@@ -1,0 +1,23 @@
+{
+  "role": "backend-developer",
+  "scores": [
+    {
+      "category": "API Design & Architecture",
+      "min": 2,
+      "max": 4,
+      "reason": "Understands basic API conventions but misses nuances around versioning, error contracts, or security."
+    },
+    {
+      "category": "Database Modeling & Performance",
+      "min": 2,
+      "max": 3,
+      "reason": "Applies simple schema patterns correctly but lacks depth in indexing or performance tuning."
+    },
+    {
+      "category": "System Reliability & Scalability",
+      "min": 2,
+      "max": 4,
+      "reason": "Aware of reliability concepts at a high level but struggles to design concrete solutions under load."
+    }
+  ]
+}

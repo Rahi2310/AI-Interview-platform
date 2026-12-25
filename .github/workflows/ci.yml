@@ -1,0 +1,200 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    # A throwaway database for the migrations and the job-queue tests (FB2).
+    # CI never sees the team's Supabase credentials.
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: interview_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/interview_test
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+
+      # Vitest and the Prisma CLI run on Node.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Install (also runs prisma generate)
+        run: bun install --frozen-lockfile
+
+      - name: Typecheck
+        run: bun run typecheck
+
+      - name: Apply migrations to the test database
+        run: bun run --filter @interview/api db:migrate
+        env:
+          DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
+
+      - name: Test with coverage
+        run: |
+          status=0
+          bun run --filter @interview/api test:coverage || status=$?
+          bun run --filter @interview/web test:coverage || status=$?
+          exit $status
+
+      - name: Publish coverage summary
+        if: always()
+        run: |
+          node <<'EOF'
+          const fs = require("node:fs");
+          const out = process.env.GITHUB_STEP_SUMMARY;
+          if (!out) process.exit(0);
+          const rows = [
+            ["@interview/api", "apps/api/coverage/coverage-summary.json"],
+            ["@interview/web", "apps/web/coverage/coverage-summary.json"],
+          ];
+          const fmt = (m) => `${m.pct.toFixed(2)}% (${m.covered}/${m.total})`;
+          const lines = [
+            "## Code Coverage Summary",
+            "",
+            "| Package | Statements | Branches | Functions | Lines |",
+            "|---|---|---|---|---|",
+          ];
+          for (const [name, file] of rows) {
+            let total = null;
+            if (fs.existsSync(file)) {
+              try {
+                total = JSON.parse(fs.readFileSync(file, "utf8")).total ?? null;
+              } catch {
+                total = null;
+              }
+            }
+            if (!total) {
+              lines.push(`| \`${name}\` | not generated | not generated | not generated | not generated |`);
+              continue;
+            }
+            lines.push(`| \`${name}\` | ${fmt(total.statements)} | ${fmt(total.branches)} | ${fmt(total.functions)} | ${fmt(total.lines)} |`);
+          }
+          fs.appendFileSync(out, lines.join("\n") + "\n");
+          EOF
+
+      - name: Build web
+        run: bun run --filter @interview/web build
+
+  # Builds the Cloud Run image and checks it starts. Catches Dockerfile, Prisma engine and
+  # startup problems before they reach a deploy.
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build the API image
+        run: docker build -t interview-api .
+
+      - name: Start it and check /health and the Prisma engine
+        run: |
+          docker run -d --name api -p 8080:8080 \
+            -e PORT=8080 \
+            -e SUPABASE_URL=https://placeholder.supabase.co \
+            -e SUPABASE_SERVICE_ROLE_KEY=placeholder \
+            -e DATABASE_URL=postgresql://user:pass@127.0.0.1:1/db \
+            interview-api
+          for i in $(seq 1 30); do
+            curl -fsS http://localhost:8080/health && break
+            if [ "$i" = 30 ]; then docker logs api; exit 1; fi
+            sleep 1
+          done
+          # The worker's first query must fail on the (fake) database, not on a missing or
+          # wrong Prisma engine: "Can't reach database server" proves the engine loaded.
+          for i in $(seq 1 30); do
+            docker logs api 2>&1 | grep -q "Can't reach database server" && exit 0
+            sleep 1
+          done
+          docker logs api
+          exit 1
+
+  # GUI end-to-end suite: real browsers against this job's own Postgres, with Gemini
+  # replaced by apps/web/e2e/fake-gemini.ts. Sign-in uses the real Supabase project
+  # with a dedicated test account (E2E_EMAIL / E2E_PASSWORD secrets) and public anon key.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: interview_e2e
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/interview_e2e
+      SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+      SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+      E2E_EMAIL: ${{ secrets.E2E_EMAIL }}
+      E2E_PASSWORD: ${{ secrets.E2E_PASSWORD }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Install (also runs prisma generate)
+        run: bun install --frozen-lockfile
+
+      - name: Apply migrations to the e2e database
+        run: bun run --filter @interview/api db:migrate
+
+      - name: Verify E2E credentials
+        run: |
+          test -n "$SUPABASE_URL" || (echo "SUPABASE_URL is missing" && exit 1)
+          test -n "$SUPABASE_ANON_KEY" || (echo "SUPABASE_ANON_KEY is missing" && exit 1)
+          test -n "$E2E_EMAIL" || (echo "E2E_EMAIL secret is missing" && exit 1)
+          test -n "$E2E_PASSWORD" || (echo "E2E_PASSWORD secret is missing" && exit 1)
+
+      - name: Install Chromium
+        working-directory: apps/web
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Playwright E2E tests (Chromium)
+        working-directory: apps/web
+        run: npx playwright test --project=chromium
+
+      - name: Keep the trace if it failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: apps/web/playwright-report
+          retention-days: 7

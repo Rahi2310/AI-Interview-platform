@@ -1,0 +1,185 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+  runtime  = "bun"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id              String           @id @default(uuid())
+  supabaseUserId  String?          @unique
+  name            String
+  email           String           @unique
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  resumes         Resume[]
+  sessions        Session[]
+  improvementPlan ImprovementPlan?
+  resumeMatches   ResumeMatch[]
+  githubProfile   GithubProfile?
+
+  @@map("users")
+}
+
+model Resume {
+  id            String        @id @default(uuid())
+  userId        String
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fileName      String
+  extractedText String
+  parsedProfile String
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  sessions      Session[]
+  resumeMatches ResumeMatch[]
+}
+
+// ---------------------------------------------------------------------------
+// Slice A — Live Session
+// ---------------------------------------------------------------------------
+
+enum SessionStatus {
+  LIVE
+  ENDED
+}
+
+enum TurnSpeaker {
+  AI
+  CANDIDATE
+}
+
+model Session {
+  id         String        @id @default(uuid())
+  userId     String
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  resumeId   String?
+  resume     Resume?       @relation(fields: [resumeId], references: [id], onDelete: SetNull)
+  role       String
+  company    String?
+  level      String? // entry | mid | senior
+  focus      String?
+  mode       String        @default("voice") // voice | typed
+  jobContext String?
+  status     SessionStatus @default(LIVE)
+  keep       Boolean       @default(false)
+  startedAt  DateTime      @default(now())
+  endedAt    DateTime?
+  endReason  String?
+  createdAt  DateTime      @default(now())
+  turns      Turn[]
+  jobs       Job[]
+  feedback   Feedback?
+
+  @@index([userId])
+  @@index([resumeId])
+  @@map("sessions")
+}
+
+model Turn {
+  id           String      @id @default(uuid())
+  sessionId    String
+  session      Session     @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  turnIndex    Int
+  speaker      TurnSpeaker
+  text         String
+  timestampSec Float
+  latencyMs    Int?
+  createdAt    DateTime    @default(now())
+
+  @@unique([sessionId, turnIndex])
+  @@index([sessionId])
+  @@map("turns")
+}
+
+// Postgres job queue inserts a `session.ended` row in the same
+// transaction that ends the session; workers claim rows with
+// SELECT ... FOR UPDATE SKIP LOCKED (services/job-queue.service.ts).
+// sessionId is optional so jobs that are not about one session (the
+// retention purge) can share the table.
+model Job {
+  id          String    @id @default(uuid())
+  type        String
+  sessionId   String?
+  session     Session?  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  payload     Json      @default("{}")
+  status      String    @default("pending") // pending | processing | completed | failed
+  attempts    Int       @default(0)
+  availableAt DateTime  @default(now())
+  lockedBy    String?
+  lockedAt    DateTime?
+  lastError   String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @default(now()) @updatedAt
+
+  @@index([sessionId])
+  @@index([status, createdAt])
+  @@map("jobs")
+}
+
+// One evaluation per session (FB2 table; FB3 fills it, FB1 shows it).
+model Feedback {
+  id        String   @id @default(uuid())
+  sessionId String   @unique
+  session   Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  status    String   @default("pending") // pending | ready | failed
+  summary   String?
+  scores    Json?
+  error     String?
+  usage     Json?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@map("feedback")
+}
+
+// Stores candidate topic weaknesses and strengths (V-2, V-4).
+// Updated whenever feedback becomes ready via insights.refresh.
+model ImprovementPlan {
+  id        String   @id @default(uuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topics    Json     @default("[]")
+  plan      Json     @default("[]")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@map("improvement_plans")
+}
+
+// Resume match against a target job description (FR-34, Issue #292 / RJ-14).
+model ResumeMatch {
+  id             String   @id @default(uuid()) @db.Uuid
+  resumeId       String
+  resume         Resume   @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jobDescription String
+  score          Int
+  source         String
+  result         Json
+  createdAt      DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([resumeId])
+  @@map("resume_matches")
+}
+
+// ---------------------------------------------------------------------------
+// GitHub Contributions (FR-10, VM-12)
+// ---------------------------------------------------------------------------
+
+model GithubProfile {
+  id            String   @id @default(uuid())
+  userId        String   @unique
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  login         String
+  fetchedAt     DateTime
+  contributions Json     @default("[]")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @default(now()) @updatedAt
+
+  @@map("github_profiles")
+}

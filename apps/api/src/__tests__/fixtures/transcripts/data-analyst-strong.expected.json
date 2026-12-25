@@ -1,0 +1,23 @@
+{
+  "role": "data-analyst",
+  "scores": [
+    {
+      "category": "SQL & Analytical Reasoning",
+      "min": 4,
+      "max": 5,
+      "reason": "Correct window function syntax with ROWS vs RANGE distinction; demonstrates advanced SQL reasoning and query design."
+    },
+    {
+      "category": "Data Interpretation & Business Insights",
+      "min": 4,
+      "max": 5,
+      "reason": "Structured root-cause decomposition and clear stakeholder communication show strong business insight from data."
+    },
+    {
+      "category": "Statistical Understanding & Data Quality",
+      "min": 4,
+      "max": 5,
+      "reason": "Layered pipeline validation strategy and awareness of data quality issues demonstrate solid statistical grounding."
+    }
+  ]
+}

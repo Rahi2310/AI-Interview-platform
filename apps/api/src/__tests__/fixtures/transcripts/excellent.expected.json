@@ -1,0 +1,23 @@
+{
+  "role": "software-engineer",
+  "scores": [
+    {
+      "category": "Problem Solving & Algorithms",
+      "min": 4,
+      "max": 5,
+      "reason": "Demonstrates optimal algorithm selection with clear time/space complexity analysis and handles edge cases proactively."
+    },
+    {
+      "category": "Software Design & Architecture",
+      "min": 4,
+      "max": 5,
+      "reason": "Designs scalable, maintainable systems with clear separation of concerns and thoughtful use of design patterns."
+    },
+    {
+      "category": "Technical Communication",
+      "min": 4,
+      "max": 5,
+      "reason": "Articulates complex technical concepts clearly with structured reasoning and precise terminology throughout."
+    }
+  ]
+}

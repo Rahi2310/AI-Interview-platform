@@ -1,0 +1,23 @@
+{
+  "role": "backend-developer",
+  "scores": [
+    {
+      "category": "API Design & Architecture",
+      "min": 3,
+      "max": 5,
+      "reason": "Demonstrates solid REST API design principles with appropriate use of HTTP semantics and authentication patterns."
+    },
+    {
+      "category": "Database Modeling & Performance",
+      "min": 3,
+      "max": 5,
+      "reason": "Shows good understanding of relational schema design, indexing strategies, and query optimisation."
+    },
+    {
+      "category": "System Reliability & Scalability",
+      "min": 3,
+      "max": 5,
+      "reason": "Applies caching, retry logic, and load distribution concepts with awareness of failure modes."
+    }
+  ]
+}

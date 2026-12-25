@@ -1,0 +1,56 @@
+# dependencies (bun install). bun.lock is the only lockfile.
+node_modules
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
+
+# build output
+out
+dist
+dist-ssr
+*.tgz
+vite.config.*.timestamp-*
+**/src/generated
+
+# code coverage
+coverage
+*.lcov
+
+# mutation testing
+.stryker-tmp/
+reports/
+stryker.log
+
+# logs
+logs
+*.log
+report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
+
+# environment files: every variant except the committed examples
+.env
+.env.*
+!.env.example
+*.local
+
+# local databases (Prisma SQLite files and journals)
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+
+# caches
+.eslintcache
+.cache
+*.tsbuildinfo
+.bench-cache.json
+*.bench-cache.json
+
+# editors and OS
+.idea
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+
+# Personal AI-assistant notes; never committed
+CLAUDE.md
+CLAUDE.personal.md

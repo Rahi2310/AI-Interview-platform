@@ -1,0 +1,23 @@
+{
+  "role": "software-engineer",
+  "scores": [
+    {
+      "category": "Problem Solving & Algorithms",
+      "min": 2,
+      "max": 4,
+      "reason": "Knows common patterns but misses optimisations and does not fully analyse complexity."
+    },
+    {
+      "category": "Software Design & Architecture",
+      "min": 2,
+      "max": 4,
+      "reason": "Applies basic design concepts correctly but lacks depth in scalability or trade-off reasoning."
+    },
+    {
+      "category": "Technical Communication",
+      "min": 2,
+      "max": 4,
+      "reason": "Explanations are adequate but sometimes imprecise or lacking structure."
+    }
+  ]
+}
